@@ -1,0 +1,12 @@
+{
+  "domain": "residio",
+  "name": "Residio Thermostat",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["application_credentials"],
+  "documentation": "https://github.com/turdferguhson/test",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/turdferguhson/test/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

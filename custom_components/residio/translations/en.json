@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Residio API key",
+        "description": "Enter the Consumer Key of your app from developer.honeywellhome.com.",
+        "data": { "api_key": "Consumer Key" }
+      },
+      "pick_implementation": { "title": "Pick authentication method" }
+    },
+    "abort": {
+      "already_configured": "Account is already configured",
+      "oauth_error": "Received invalid token data.",
+      "authorize_url_timeout": "Timeout generating authorize URL."
+    },
+    "create_entry": { "default": "Successfully authenticated" }
+  }
+}
