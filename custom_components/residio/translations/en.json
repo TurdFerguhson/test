@@ -4,12 +4,17 @@
       "user": {
         "title": "Resideo account",
         "description": "Sign in with the email and password you use in the Resideo / First Alert app. Only a refresh token is stored.",
-        "data": { "email": "Email", "password": "Password" }
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
       },
       "browser": {
         "title": "Sign in with your browser",
-        "description": "Resideo asked for extra verification. Open this URL, sign in, then copy the final address (it starts with `com.resideo.firstalert://`; your browser may show an error page, copy the address bar anyway) and paste it below.\n\n{url}",
-        "data": { "redirect": "Redirect URL" }
+        "description": "**1.** [**Open the Resideo sign-in page**]({url}), but do not sign in yet.\n\n**2.** In that tab, open the browser's Network panel *before* signing in (Chrome/Edge: `F12` then Network; Firefox: `Ctrl+Shift+E`; Safari: enable the Develop menu, then `⌘⌥I` then Network).\n\n**3.** Sign in. Afterwards the page sits there and the address bar doesn't change; that's expected.\n\n**4.** Copy the last (greyed-out / canceled) entry in the Network list, name starting `callback?code=`: right-click, Copy, Copy link address.\n\n**5.** Paste it below. Just the entry's name also works.",
+        "data": {
+          "redirect": "Redirect URL"
+        }
       }
     },
     "error": {

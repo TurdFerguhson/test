@@ -8,9 +8,10 @@ from homeassistant.components.climate import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -40,7 +41,7 @@ class ResidioClimate(CoordinatorEntity[ResidioCoordinator], ClimateEntity):
     _attr_min_temp = 40
     _attr_max_temp = 99
     _attr_target_temperature_step = 1
-    _enable_turn_on_off_backwards_compat = False
+    _unsub_refresh = staticmethod(lambda: None)
 
     def __init__(self, coordinator: ResidioCoordinator, mac: str) -> None:
         super().__init__(coordinator)
@@ -105,24 +106,54 @@ class ResidioClimate(CoordinatorEntity[ResidioCoordinator], ClimateEntity):
         fan = self._r.get("FanSwitch") or self._sp.get("FanSwitch") or {}
         return FAN_TO_HA.get(fan.get("Position"))
 
+    def _apply(self, update: dict[str, Any]) -> None:
+        """Optimistically merge into cached state; commands return 202 and apply seconds later."""
+        r = self.coordinator.data.setdefault(self._mac, {})
+        for key, val in update.items():
+            if isinstance(val, dict):
+                r[key] = {**(r.get(key) or {}), **val}
+            else:
+                r[key] = val
+        self.async_write_ha_state()
+
     async def _after(self) -> None:
-        # Commands return 202; the device applies them within a few seconds.
-        await self.coordinator.async_request_refresh()
+        # Re-read after the device has had time to apply the change (avoids UI snap-back).
+        @callback
+        def _refresh(_now: Any) -> None:
+            self.hass.async_create_task(self.coordinator.async_request_refresh())
+
+        self._unsub_refresh = async_call_later(self.hass, 10, _refresh)
+        self.async_on_remove(lambda: self._unsub_refresh())
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         await self.coordinator.client.set_mode(self._mac, HA_TO_MODE[hvac_mode])
+        self._apply({"SystemSwitch": HA_TO_MODE[hvac_mode]})
         await self._after()
+
+    async def async_turn_on(self) -> None:
+        last = self._r.get("SystemSwitch")
+        mode = last if last in ("Heat", "Cool", "Auto") else "Heat"
+        await self.async_set_hvac_mode(MODE_TO_HA[mode])
+
+    async def async_turn_off(self) -> None:
+        await self.async_set_hvac_mode(HVACMode.OFF)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         await self.coordinator.client.set_fan(self._mac, HA_TO_FAN[fan_mode])
+        self._apply({"FanSwitch": {"Position": HA_TO_FAN[fan_mode]}})
         await self._after()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         c = self.coordinator.client
+        changes: dict[str, float] = {}
         if (t := kwargs.get(ATTR_TEMPERATURE)) is not None:
-            await c.set_setpoint(self._mac, "cool" if self.hvac_mode == HVACMode.COOL else "heat", t)
+            changes["Cool" if self.hvac_mode == HVACMode.COOL else "Heat"] = t
         if (lo := kwargs.get("target_temp_low")) is not None:
-            await c.set_setpoint(self._mac, "heat", lo)
+            changes["Heat"] = lo
         if (hi := kwargs.get("target_temp_high")) is not None:
-            await c.set_setpoint(self._mac, "cool", hi)
-        await self._after()
+            changes["Cool"] = hi
+        for kind, val in changes.items():
+            await c.set_setpoint(self._mac, kind.lower(), val)
+        if changes:
+            self._apply({"Setpoint": {f"{k}Setpoint": float(v) for k, v in changes.items()}})
+            await self._after()
