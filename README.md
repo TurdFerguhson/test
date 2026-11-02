@@ -1,22 +1,25 @@
 # Residio Thermostat – Home Assistant custom integration
 
-Cloud-polling integration for Resideo / Honeywell Home ("Residio") thermostats using the
-official Honeywell Home v2 API. Provides a `climate` entity (mode, heat/cool/range setpoints,
-current temp/humidity, running action) and outdoor temperature/humidity sensors.
+Cloud-polling integration for Resideo / Honeywell Home / First Alert thermostats. Signs in with
+your **Resideo app email and password** (no developer.honeywellhome.com account needed) using the
+same private API as the mobile app.
 
-## Prerequisites
-1. Create an app at <https://developer.honeywellhome.com> (approval can take a while).
-2. Set its callback URL to `https://my.home-assistant.io/redirect/oauth`.
-3. Note the **Consumer Key** and **Consumer Secret**.
+## Features
+`climate` entity: mode (off/heat/cool/auto), heat/cool setpoints or range, fan (auto/on/circulate),
+current temperature/humidity, running action. Plus outdoor humidity sensor. Polls every 2 minutes
+(`SCAN_INTERVAL` in `const.py`).
 
 ## Install
-Copy `custom_components/residio` into your HA config directory (or add this repo to HACS as a custom repository), restart HA.
+Copy `custom_components/residio` into your HA config directory (or add this repo to HACS as a custom
+repository) and restart. Add Integration → **Residio Thermostat**.
 
-## Setup
-1. Settings → Devices & services → Application credentials → add **Residio Thermostat** with the Consumer Key (client ID) and Consumer Secret.
-2. Add Integration → **Residio Thermostat**, enter the Consumer Key again (sent as `apikey`), then sign in with your Resideo account.
+If Resideo demands a CAPTCHA, the flow falls back to browser sign-in: open the URL, sign in, paste
+the final `com.resideo.firstalert://...` address back.
 
-Polls every 3 minutes (API is rate limited). Edit `SCAN_INTERVAL` in `const.py` to change.
-
-## Notes
-Untested against live hardware; written to the documented v2 API. Field names/units follow that spec.
+## Caveats
+- Uses an unofficial, reverse-engineered API; Resideo can change or block it. Check their terms.
+- Untested on real hardware by the author; derived from https://github.com/sfcodes/ha-resideo
+  (MIT, see `NOTICE`), which is far more complete (live push updates, room sensors, holds, air quality).
+  Use it directly if you want the full feature set.
+- Credential-free alternative: if your thermostat has a HomeKit/Matter code, use HA's built-in HomeKit
+  Device / Matter integration instead.

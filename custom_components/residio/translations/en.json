@@ -2,17 +2,25 @@
   "config": {
     "step": {
       "user": {
-        "title": "Residio API key",
-        "description": "Enter the Consumer Key of your app from developer.honeywellhome.com.",
-        "data": { "api_key": "Consumer Key" }
+        "title": "Resideo account",
+        "description": "Sign in with the email and password you use in the Resideo / First Alert app. Only a refresh token is stored.",
+        "data": { "email": "Email", "password": "Password" }
       },
-      "pick_implementation": { "title": "Pick authentication method" }
+      "browser": {
+        "title": "Sign in with your browser",
+        "description": "Resideo asked for extra verification. Open this URL, sign in, then copy the final address (it starts with `com.resideo.firstalert://`; your browser may show an error page, copy the address bar anyway) and paste it below.\n\n{url}",
+        "data": { "redirect": "Redirect URL" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email or password",
+      "invalid_code": "That redirect URL didn't work; sign in again and paste the full URL",
+      "cannot_connect": "Could not reach Resideo"
     },
     "abort": {
       "already_configured": "Account is already configured",
-      "oauth_error": "Received invalid token data.",
-      "authorize_url_timeout": "Timeout generating authorize URL."
-    },
-    "create_entry": { "default": "Successfully authenticated" }
+      "reauth_successful": "Re-authentication successful",
+      "unique_id_mismatch": "That is a different Resideo account"
+    }
   }
 }
