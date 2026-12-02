@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -298,7 +299,11 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/suggest", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, store.Suggest(r.URL.Query().Get("q"), 8))
+		limit := 8
+		if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 && n <= 20 {
+			limit = n
+		}
+		writeJSON(w, store.Suggest(r.URL.Query().Get("q"), limit))
 	})
 
 	// Server-sent events: pushes the full list whenever anything changes.
