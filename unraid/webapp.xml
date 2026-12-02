@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>webapp</Name>
+  <Repository>REPLACE_WITH_REGISTRY/webapp:latest</Repository>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Overview>Shared live shopping list with autocomplete from history. No auth: run behind Tailscale only.</Overview>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Config Name="WebUI Port" Target="8080" Default="8080" Mode="tcp" Description="Web UI port" Type="Port" Display="always" Required="true">8080</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/webapp" Mode="rw" Description="Persistent data" Type="Path" Display="always" Required="true">/mnt/user/appdata/webapp</Config>
+</Container>

@@ -1,0 +1,11 @@
+services:
+  webapp:
+    build: .
+    container_name: webapp
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+    volumes:
+      - /mnt/user/appdata/webapp:/config
