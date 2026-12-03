@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Shopping">
+<meta name="theme-color" content="#4a90e2">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Shopping List</title>
+<style>
+:root{color-scheme:light dark;--bd:#8885}
+*{-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{font:17px -apple-system,system-ui,sans-serif;max-width:32rem;margin:0 auto;
+ padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(2rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+h1{font-size:1.3rem;margin:.2rem 0 .8rem}
+#top{position:sticky;top:0;z-index:5;background:Canvas;padding:.3rem 0 .6rem}
+#add{position:relative}
+#name{width:100%;box-sizing:border-box;height:48px;padding:0 .8rem;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:inherit;-webkit-appearance:none;appearance:none}
+#sug{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:0;list-style:none;background:Canvas;border:1px solid var(--bd);border-radius:10px;overflow:hidden;box-shadow:0 6px 20px #0004}
+#sug li{padding:0 .8rem;min-height:46px;display:flex;align-items:center;cursor:pointer;border-bottom:1px solid var(--bd)}
+#sug li:last-child{border-bottom:0}
+#sug li.sel,#sug li:active{background:#4a90e233}
+ul#list{list-style:none;padding:0;margin:.5rem 0}
+#list li{display:flex;align-items:center;gap:.4rem;min-height:52px;border-bottom:1px solid var(--bd)}
+#list li label{flex:1;display:flex;align-items:center;gap:.8rem;min-height:52px;cursor:pointer;touch-action:manipulation;word-break:break-word}
+#list li.done label span{text-decoration:line-through;opacity:.5}
+#list input{width:1.5rem;height:1.5rem;flex:none;margin:0}
+.x{flex:none;width:48px;height:48px;background:none;border:0;color:inherit;opacity:.5;font-size:1.6rem;cursor:pointer;touch-action:manipulation}
+#clear{width:100%;height:48px;background:none;border:1px solid var(--bd);color:inherit;border-radius:10px;font-size:1rem;margin-top:.5rem;touch-action:manipulation}
+#st{font-size:.8rem;opacity:.6;float:right;margin-top:.4rem}
+</style></head>
+<body>
+<div id="top">
+<h1>Shopping List <span id="st">connecting…</span></h1>
+<form id="add" autocomplete="off">
+  <input id="name" placeholder="Add item…" enterkeyhint="done" autocapitalize="sentences" autocorrect="off" spellcheck="false">
+  <ul id="sug" hidden></ul>
+</form>
+</div>
+<ul id="list"></ul>
+<button id="clear" hidden>Clear checked</button>
+<script>
+const $=id=>document.getElementById(id);
+const api=(m,u,b)=>fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
+
+function render(items){
+  const l=$('list'); l.textContent='';
+  const sorted=[...items].sort((a,b)=>a.done-b.done);
+  for(const it of sorted){
+    const li=document.createElement('li'); if(it.done)li.className='done';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=it.done; cb.id='i'+it.id;
+    cb.onchange=()=>api('PATCH','/api/items/'+it.id,{done:cb.checked});
+    const lb=document.createElement('label'); lb.htmlFor=cb.id; const sp=document.createElement('span'); sp.textContent=it.name;
+    const x=document.createElement('button'); x.className='x'; x.textContent='×'; x.setAttribute('aria-label','Remove');
+    x.onclick=()=>api('DELETE','/api/items/'+it.id);
+    lb.append(cb,sp); li.append(lb,x); l.append(li);
+  }
+  $('clear').hidden=!items.some(i=>i.done);
+}
+$('clear').onclick=()=>api('POST','/api/clear-done');
+
+// live updates (iOS drops the stream when the app is backgrounded, so reconnect on return)
+let es;
+function connect(){
+  if(es)es.close();
+  es=new EventSource('/api/events');
+  es.onopen=()=>$('st').textContent='live';
+  es.onmessage=e=>{render(JSON.parse(e.data)); if(document.activeElement===$('name'))suggest();};
+  es.onerror=()=>$('st').textContent='reconnecting…';
+}
+connect();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect();});
+window.addEventListener('pageshow',e=>{if(e.persisted)connect();});
+window.addEventListener('online',connect);
+
+// autocomplete
+let sugs=[],sel=-1,seq=0;
+async function suggest(){
+  const q=$('name').value, n=++seq;
+  const r=await fetch('/api/suggest?limit=5&q='+encodeURIComponent(q));
+  if(n!==seq)return;
+  sugs=await r.json(); sel=-1; drawSug();
+}
+function drawSug(){
+  const u=$('sug'); u.textContent='';
+  u.hidden=!sugs.length || !$('name').value.trim();
+  sugs.forEach((s,i)=>{
+    const li=document.createElement('li'); li.textContent=s; if(i===sel)li.className='sel';
+    li.onpointerdown=e=>{e.preventDefault(); add(s);};
+    u.append(li);
+  });
+}
+async function add(name){
+  name=name.trim(); if(!name)return;
+  $('name').value=''; sugs=[]; drawSug();
+  await api('POST','/api/items',{name});
+  $('name').focus();
+}
+$('name').addEventListener('input',suggest);
+$('name').addEventListener('blur',()=>{$('sug').hidden=true});
+$('name').addEventListener('focus',()=>{if($('name').value.trim())suggest()});
+$('name').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'&&sugs.length){e.preventDefault();sel=(sel+1)%sugs.length;drawSug();}
+  else if(e.key==='ArrowUp'&&sugs.length){e.preventDefault();sel=(sel-1+sugs.length)%sugs.length;drawSug();}
+  else if(e.key==='Escape'){sugs=[];drawSug();}
+});
+$('add').onsubmit=e=>{e.preventDefault(); add(sel>=0?sugs[sel]:$('name').value);};
+</script></body></html>
