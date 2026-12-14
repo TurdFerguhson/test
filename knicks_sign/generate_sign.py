@@ -9,13 +9,16 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 FONT = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'  # Helvetica-metric look-alike
 fp = FontProperties(fname=FONT)
 
-L, D, DEPTH = 120.0, 18.0, 1.0      # length, block thickness (Z), inlay depth
-MX, MARGIN = 5.0, 2.8               # left margin, top/bottom margin
+IN = 25.4
+L, H_TARGET, D = 7 * IN, 2 * IN, 0.75 * IN   # length x face height x thickness (mm)
+DEPTH = 1.0                         # inlay depth (mm)
+# layout below is drawn at a reference scale, then scaled uniformly to fit L x H_TARGET
+MX, MARGIN = 5.0, 2.8               # left margin, top/bottom margin (reference units)
 STRIPE = 1.3
 
 from fontTools.ttLib import TTFont
 _tt = TTFont(FONT); _cmap = _tt.getBestCmap(); _hmtx = _tt['hmtx']; _upm = _tt['head'].unitsPerEm
-TRACK = 0.06   # extra letter spacing, em (keeps black gaps between white letters printable)
+TRACK = float(os.environ.get('TRACK', 0.03))   # extra letter spacing, em (keeps black gaps between white letters printable)
 def glyph_poly(ch, size):
     tp = TextPath((0, 0), ch, size=size, prop=fp)
     g = None
@@ -53,13 +56,12 @@ base2 = base1 - pitch
 d = 1.30 * cap                      # circle diameter
 circ_top = base2 - 1.9 - 0.0        # clear the q descender
 circ_bot = circ_top - d
-H = -(circ_bot) + MARGIN + MARGIN   # top margin + content + bottom margin
-shift = H - MARGIN                  # y of the top-of-stripe in face coords
+H_ref = -(circ_bot) + MARGIN + MARGIN   # top margin + content + bottom margin
+shift = H_ref - MARGIN              # y of the top-of-stripe in face coords
 Y = lambda v: v + shift
-print('H', H)
+L_ref = MX + 98.0 + MX              # line 2 with equal left/right margins
 
 white, red, blue = [], [], []
-white.append(box(0, Y(stripe_bot), L, Y(stripe_top)))
 white.append(place(text_poly("34 Street-", size), MX, Y(base1)))
 l2 = text_poly("Madison Square Garden", size)
 white.append(place(l2, MX, Y(base2)))
@@ -75,6 +77,16 @@ for i, ch in enumerate("NYK"):
     b = g.bounds
     g = affinity.translate(g, cx - (b[0] + b[2]) / 2, cy - (b[1] + b[3]) / 2)
     white.append(g)
+
+# uniform scale to fit the target face, centred vertically
+SC = min(L / L_ref, H_TARGET / H_ref)
+H = H_TARGET
+y_off = (H - H_ref * SC) / 2
+sc = lambda g: affinity.translate(affinity.scale(g, SC, SC, origin=(0, 0)), 0, y_off)
+white, red, blue = [sc(g) for g in white], [sc(g) for g in red], [sc(g) for g in blue]
+white.insert(0, box(0, sc(Point(0, Y(stripe_bot))).y, L, sc(Point(0, Y(stripe_top))).y))
+print('scale %.3f  cap height %.2f mm  disc %.2f mm  stripe %.2f mm  text right edge %.1f / %.1f mm'
+      % (SC, cap * SC, d * SC, STRIPE * SC, unary_union(white[1:3]).bounds[2], L))
 
 white_u = unary_union(white)
 # circle faces minus letters
